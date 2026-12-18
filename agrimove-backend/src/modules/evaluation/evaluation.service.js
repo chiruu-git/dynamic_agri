@@ -14,6 +14,7 @@
  */
 
 const { pgPool } = require('../../config/postgres');
+const { bookedVehicleRanks, buildEvaluationSummary } = require('./evaluationSummary');
 const ApiError = require('../../utils/ApiError');
 const { HTTP_STATUS } = require('../../constants/httpStatus.constants');
 const { ADMIN_ROLES } = require('../../constants/roles.constants');
@@ -63,6 +64,8 @@ const runEvaluation = async (filters = {}) => {
        b.matching_score,
        b.score_breakdown,
        b.estimated_cost,
+       b.vehicle_id,
+       r.matching_results,
        r.crop_name,
        r.perishability_level,
        r.quantity_tonnes
@@ -98,12 +101,18 @@ const runEvaluation = async (filters = {}) => {
   };
 
   const multifactorCount = groups.MULTIFACTOR.length;
+  const ranks = bookedVehicleRanks(groups.MULTIFACTOR);
+  const accepted = ranks.filter((rank) => rank === 1).length;
 
   const results = {
     B3_MULTIFACTOR: {
       label:            'Proposed Multi-Factor Algorithm',
       bookingCount:     multifactorCount,
       avgMatchingScore: stats(multifactorScores),
+      avgRankOfBookedVehicle: stats(ranks),
+      rankedBookingCount: ranks.length,
+      recommendationAcceptanceRate: ranks.length
+        ? `${Math.round(accepted / ranks.length * 100)}%` : 'N/A',
       avgEstimatedCost: stats(costsByMode.MULTIFACTOR),
     },
     B1_NEAREST: {
@@ -122,7 +131,10 @@ const runEvaluation = async (filters = {}) => {
 
   return {
     totalBookings: bookings.length,
+    filters,
     results,
+    summary: buildEvaluationSummary(results),
+    evaluationNote: 'Rank metrics include only completed bookings with a recorded matching vehicle rank.',
     academicNote:  'Retrospective evaluation over completed bookings stored in PostgreSQL.',
   };
 };
