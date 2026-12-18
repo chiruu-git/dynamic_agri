@@ -3,6 +3,7 @@ import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../core/dashboard_banner.dart';
+import '../../core/dashboard_cards.dart';
 import '../../models/logistics_provider.dart';
 import '../../services/booking_service.dart';
 import '../../services/driver_service.dart';
@@ -170,11 +171,74 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 850;
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: _buildAppBar(),
-      body: _buildBody(),
-      bottomNavigationBar: _buildBottomNav(),
+      body: desktop
+          ? Column(children: [
+              _buildDesktopNav(),
+              Expanded(child: _buildBody()),
+            ])
+          : _buildBody(),
+      bottomNavigationBar: desktop ? null : _buildBottomNav(),
+    );
+  }
+
+  Widget _buildDesktopNav() {
+    const destinations = [
+      (Icons.dashboard_outlined, 'Dashboard'),
+      (Icons.inbox_outlined, 'Requests'),
+      (Icons.directions_car_outlined, 'Fleet'),
+      (Icons.people_outline, 'Drivers'),
+      (Icons.book_outlined, 'Bookings'),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        border: Border(bottom: BorderSide(color: AppTheme.border)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Wrap(
+              spacing: 8,
+              children: destinations.indexed.map((entry) {
+                final selected = entry.$1 == _currentIndex;
+                return Semantics(
+                  selected: selected,
+                  child: Material(
+                    color: selected ? AppTheme.ink : Colors.transparent,
+                    borderRadius: BorderRadius.circular(24),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: () => _onBottomNavTap(entry.$1),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(entry.$2.$1,
+                              size: 19,
+                              color: selected
+                                  ? Colors.white
+                                  : AppTheme.textSecondary),
+                          const SizedBox(width: 8),
+                          Text(entry.$2.$2,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      selected ? Colors.white : AppTheme.ink)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList()),
+        ),
+      ),
     );
   }
 
@@ -192,11 +256,11 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(8),
+              color: AppTheme.ink,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.local_shipping,
-                size: 18, color: Color(0xFF2563EB)),
+                size: 18, color: AppTheme.mint),
           ),
           const SizedBox(width: 10),
           Column(
@@ -276,7 +340,12 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
       color: AppTheme.primary,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width > 1248
+              ? (MediaQuery.sizeOf(context).width - 1200) / 2
+              : 24,
+          vertical: 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -322,49 +391,27 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
       _QuickAction('Bookings', Icons.book_outlined, const Color(0xFF7C3AED),
           () => setState(() => _currentIndex = 4)),
     ];
-    return GridView.count(
-      crossAxisCount: 4,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.85,
-      children: actions.map((a) => _buildQuickActionCard(a)).toList(),
-    );
-  }
-
-  Widget _buildQuickActionCard(_QuickAction a) {
-    return GestureDetector(
-      onTap: a.onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.border),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Quick actions',
+            style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink)),
+        const SizedBox(height: 12),
+        DashboardGrid(
+          itemHeight: 70,
+          children: actions
+              .map((a) => DashboardActionCard(
+                    label: a.label,
+                    icon: a.icon,
+                    color: a.color,
+                    onTap: a.onTap,
+                  ))
+              .toList(),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: a.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(a.icon, color: a.color, size: 20),
-            ),
-            const SizedBox(height: 6),
-            Text(a.label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textPrimary)),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
@@ -379,7 +426,7 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
           color: const Color(0xFF2563EB),
           bg: const Color(0xFFEFF6FF)),
       _SummaryCard(
-          label: 'Available',
+          label: 'Available vehicles',
           count: _availableVehicles,
           icon: Icons.check_circle_outline,
           color: AppTheme.primary,
@@ -391,7 +438,7 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
           color: const Color(0xFFF59E0B),
           bg: const Color(0xFFFFFBEB)),
       _SummaryCard(
-          label: 'Available',
+          label: 'Available drivers',
           count: _availableDrivers,
           icon: Icons.person_pin_circle_outlined,
           color: const Color(0xFF10B981),
@@ -430,22 +477,15 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
       children: [
         Text(title,
             style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary)),
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink)),
         const SizedBox(height: 12),
-        LayoutBuilder(builder: (ctx, constraints) {
-          final cols = constraints.maxWidth > 480 ? 4 : 2;
-          return GridView.count(
-            crossAxisCount: cols,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.5,
-            children: cards,
-          );
-        }),
+        DashboardGrid(
+          itemHeight: 100,
+          fourColumnWidth: 760,
+          children: cards,
+        ),
       ],
     );
   }
@@ -497,31 +537,32 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
       selectedIndex: _currentIndex,
       onDestinationSelected: _onBottomNavTap,
       backgroundColor: AppTheme.surface,
-      indicatorColor: const Color(0xFFEFF6FF),
+      height: 68,
+      indicatorColor: AppTheme.primaryLight,
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
-          selectedIcon: Icon(Icons.dashboard, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.dashboard, color: AppTheme.primary),
           label: 'Dashboard',
         ),
         NavigationDestination(
           icon: Icon(Icons.inbox_outlined),
-          selectedIcon: Icon(Icons.inbox, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.inbox, color: AppTheme.primary),
           label: 'Requests',
         ),
         NavigationDestination(
           icon: Icon(Icons.directions_car_outlined),
-          selectedIcon: Icon(Icons.directions_car, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.directions_car, color: AppTheme.primary),
           label: 'Fleet',
         ),
         NavigationDestination(
           icon: Icon(Icons.people_outline),
-          selectedIcon: Icon(Icons.people, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.people, color: AppTheme.primary),
           label: 'Drivers',
         ),
         NavigationDestination(
           icon: Icon(Icons.book_outlined),
-          selectedIcon: Icon(Icons.book, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.book, color: AppTheme.primary),
           label: 'Bookings',
         ),
       ],
@@ -554,41 +595,13 @@ class _SummaryCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                    color: bg, borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, color: color, size: 16),
-              ),
-              const Spacer(),
-              Text('$count',
-                  style: TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.bold, color: color)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(label,
-              style:
-                  const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DashboardMetricCard(
+        label: label,
+        count: count,
+        icon: icon,
+        color: color,
+        background: bg,
+      );
 }
 
 class _VerificationBadge extends StatelessWidget {
