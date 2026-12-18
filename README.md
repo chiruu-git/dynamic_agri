@@ -59,13 +59,24 @@ cd dynamic_agri
 ./start-mac.command
 ```
 
-### Windows
+### Windows with VS Code
+
+1. Install [Git](https://git-scm.com/download/win), [VS Code](https://code.visualstudio.com/) and Docker Desktop. Finish Docker Desktop setup and select Linux containers.
+2. In PowerShell, clone the repository and open it in VS Code.
 
 ```powershell
 git clone https://github.com/chiruu-git/dynamic_agri.git
 cd dynamic_agri
+code .
+```
+
+3. Open **Terminal → New Terminal** in VS Code. From the repository root, run this single command.
+
+```powershell
 .\start-windows.bat
 ```
+
+The launcher starts Docker Desktop if needed, builds the stack and opens the browser. No Flutter or Node.js installation is needed on the host. If `code` is unavailable, open the cloned folder using **File → Open Folder** in VS Code.
 
 The launcher creates the local environment file on first run, builds the containers, applies database migrations and opens the app when the services are ready.
 
@@ -76,6 +87,16 @@ The launcher creates the local environment file on first run, builds the contain
 | **Email inbox** | [localhost:8025](http://localhost:8025) |
 
 To stop the containers, run `docker compose down` from the repository directory. The database volume persists across restarts.
+
+## Route and fare estimates
+
+In **Create Transport Request**, enter the crop quantity, pickup and delivery addresses, and select a vehicle. Include the village or city and state in each address. After leaving the address fields, the app calculates driving distance, estimated travel time and fare. Changing the vehicle or quantity refreshes the estimate. The submitted request retains the server-calculated estimate and displays it in request details.
+
+The default local lookup uses OpenStreetMap Nominatim and OSRM. Address searches are limited to India. These public services are suitable for light local demonstrations and require an internet connection. Address text is sent to the routing provider. For production or higher traffic, use a suitable hosted or self-hosted routing service. The optional `GOOGLE_MAPS_API_KEY` in the local `.env` selects Google Routes instead. Enable the Routes API for that key and check its usage charges.
+
+The default fare is ₹100 plus distance in km × cargo in tonnes × the vehicle rate in ₹/km/tonne. Rates range from ₹7 for a tempo to ₹18 for a refrigerated truck. Travel time uses the road duration and a vehicle planning speed cap. Estimates exclude live traffic, tolls and provider-specific charges. They are planning estimates, and a provider quotation may differ.
+
+OpenStreetMap data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) and [OSRM demo server policy](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server).
 
 ## Application architecture
 

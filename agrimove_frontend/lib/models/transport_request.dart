@@ -33,6 +33,7 @@ class TransportRequest {
   final DateTime deliveryDeadline;
   final String? preferredVehicleType;
   final double? budgetMax;
+  final Map<String, dynamic>? routeEstimate;
   final String? specialRequirements;
   final String status;
   final String? bookingId;
@@ -52,6 +53,7 @@ class TransportRequest {
     required this.deliveryDeadline,
     this.preferredVehicleType,
     this.budgetMax,
+    this.routeEstimate,
     this.specialRequirements,
     required this.status,
     this.bookingId,
@@ -78,6 +80,7 @@ class TransportRequest {
                 DateTime.now(),
         preferredVehicleType: j['preferredVehicleType']?.toString(),
         budgetMax: (j['budgetMax'] as num?)?.toDouble(),
+        routeEstimate: j['routeEstimate'] as Map<String, dynamic>?,
         specialRequirements: j['specialRequirements']?.toString(),
         status: j['status']?.toString() ?? '',
         bookingId: j['bookingId']?.toString(),

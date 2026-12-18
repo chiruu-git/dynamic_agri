@@ -13,10 +13,16 @@ class TransportRequestService {
   static Future<Map<String, dynamic>> getRequestById(String id) =>
       ApiClient.get('/transport-requests/$id');
 
+  /// Calculate a route and fare without creating a request.
+  static Future<Map<String, dynamic>> getQuote(Map<String, dynamic> body) =>
+      ApiClient.post('/transport-requests/quote',
+          body: body, timeout: const Duration(seconds: 45));
+
   /// POST /api/v1/transport-requests
   static Future<Map<String, dynamic>> createRequest(
           Map<String, dynamic> body) =>
-      ApiClient.post('/transport-requests', body: body);
+      ApiClient.post('/transport-requests',
+          body: body, timeout: const Duration(seconds: 45));
 
   /// POST /api/v1/transport-requests/:id/submit
   static Future<Map<String, dynamic>> submitRequest(String id) =>

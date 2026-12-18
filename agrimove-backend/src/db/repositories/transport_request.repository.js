@@ -19,7 +19,7 @@ const COLS = `
   destination_address, destination_city, destination_state, destination_lng, destination_lat,
   requested_pickup_time, delivery_deadline,
   preferred_vehicle_type, budget_max, special_requirements, notes,
-  status, matching_results, booking_id,
+  status, matching_results, booking_id, route_estimate,
   cancellation_reason,
   created_at, updated_at
 `;
@@ -58,6 +58,7 @@ const rowToRequest = (row, cropRow, requesterRow) => {
     specialRequirements:  row.special_requirements,
     notes:                row.notes,
     status:               row.status,
+    routeEstimate:        row.route_estimate || null,
     matchingResults:      row.matching_results || [],
     bookingId:            row.booking_id,
     cancellationReason:   row.cancellation_reason,
@@ -195,7 +196,7 @@ const create = async ({
   pickupLocation, destination,
   requestedPickupTime, deliveryDeadline,
   preferredVehicleType, budgetMax, specialRequirements, notes,
-  status = 'DRAFT',
+  status = 'DRAFT', routeEstimate = null,
 }) => {
   const { rows } = await pgPool.query(
     `INSERT INTO transport_requests (
@@ -206,8 +207,8 @@ const create = async ({
        destination_address, destination_city, destination_state, destination_lng, destination_lat,
        requested_pickup_time, delivery_deadline,
        preferred_vehicle_type, budget_max, special_requirements, notes,
-       status
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+       status, route_estimate
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb)
      RETURNING ${COLS}`,
     [
       requesterId, cropId,
@@ -219,7 +220,7 @@ const create = async ({
       destination.coordinates?.[0]   ?? null, destination.coordinates?.[1]   ?? null,
       requestedPickupTime, deliveryDeadline,
       preferredVehicleType || null, budgetMax ?? null, specialRequirements || null, notes || null,
-      status,
+      status, JSON.stringify(routeEstimate),
     ]
   );
   return rowToRequest(rows[0], null, null);
@@ -234,6 +235,17 @@ const updateById = async (id, fields) => {
     bookingId:            'booking_id',
     cancellationReason:   'cancellation_reason',
     matchingResults:      'matching_results',
+    routeEstimate:        'route_estimate',
+    pickupAddress: 'pickup_address',
+    pickupCity: 'pickup_city',
+    pickupState: 'pickup_state',
+    pickupLng: 'pickup_lng',
+    pickupLat: 'pickup_lat',
+    destinationAddress: 'destination_address',
+    destinationCity: 'destination_city',
+    destinationState: 'destination_state',
+    destinationLng: 'destination_lng',
+    destinationLat: 'destination_lat',
     quantityTonnes:       'quantity_tonnes',
     unit:                 'unit',
     requestedPickupTime:  'requested_pickup_time',
@@ -251,7 +263,10 @@ const updateById = async (id, fields) => {
   for (const [k, v] of Object.entries(fields)) {
     const col = colMap[k] || k;
     // JSONB needs explicit cast
-    if (k === 'matchingResults') {
+    if (k === 'routeEstimate') {
+      setClauses.push(`route_estimate = $${pi++}::jsonb`);
+      values.push(JSON.stringify(v));
+    } else if (k === 'matchingResults') {
       setClauses.push(`matching_results = $${pi++}::jsonb`);
       values.push(JSON.stringify(v));
     } else {

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../core/transport_estimate.dart';
 import '../../models/crop.dart';
 import '../../services/crop_service.dart';
 import '../../services/transport_request_service.dart';
@@ -34,7 +36,15 @@ class _CreateTransportRequestScreenState
   String? _submitError;
 
   String _unit = 'TONNE';
-  String? _vehicleType;
+  String _vehicleType = 'TRUCK';
+  final _pickupFocus = FocusNode();
+  final _destFocus = FocusNode();
+  Timer? _quoteTimer;
+  int _quoteVersion = 0;
+  bool _loadingQuote = false;
+  String? _quoteError;
+  Map<String, dynamic>? _quote;
+  String? _draftId;
   DateTime? _pickupTime;
   DateTime? _deadline;
 
@@ -56,11 +66,16 @@ class _CreateTransportRequestScreenState
     if (widget.initialCrop != null) {
       _selectedCrop = widget.initialCrop;
     }
+    _pickupFocus.addListener(_scheduleQuote);
+    _destFocus.addListener(_scheduleQuote);
     _loadCrops();
   }
 
   @override
   void dispose() {
+    _quoteTimer?.cancel();
+    _pickupFocus.dispose();
+    _destFocus.dispose();
     for (final c in [
       _qtyCtrl,
       _pickupCtrl,
@@ -72,6 +87,63 @@ class _CreateTransportRequestScreenState
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _invalidateQuote() {
+    _quoteTimer?.cancel();
+    _quoteVersion++;
+    setState(() {
+      _quote = null;
+      _quoteError = null;
+      _loadingQuote = false;
+    });
+  }
+
+  // Only geocode completed addresses after focus leaves the address fields.
+  void _scheduleQuote() {
+    _quoteTimer?.cancel();
+    _quoteTimer = Timer(const Duration(milliseconds: 650), () {
+      if (!mounted || _pickupFocus.hasFocus || _destFocus.hasFocus) return;
+      if (_pickupCtrl.text.trim().isEmpty ||
+          _destCtrl.text.trim().isEmpty ||
+          quantityInTonnes(_qtyCtrl.text, _unit) == null) {
+        return;
+      }
+      if (_quote != null || _loadingQuote) return;
+      _loadQuote();
+    });
+  }
+
+  Future<void> _loadQuote() async {
+    final tonnes = quantityInTonnes(_qtyCtrl.text, _unit);
+    if (tonnes == null ||
+        _pickupCtrl.text.trim().isEmpty ||
+        _destCtrl.text.trim().isEmpty) {
+      return;
+    }
+    final version = ++_quoteVersion;
+    setState(() {
+      _loadingQuote = true;
+      _quoteError = null;
+      _quote = null;
+    });
+    final result = await TransportRequestService.getQuote({
+      'pickupLocation': {'address': _pickupCtrl.text.trim()},
+      'destination': {'address': _destCtrl.text.trim()},
+      'quantityTonnes': tonnes,
+      'preferredVehicleType': _vehicleType,
+    });
+    if (!mounted || version != _quoteVersion) return;
+    final data = result['data'];
+    setState(() {
+      _loadingQuote = false;
+      if (result['ok'] == true && data is Map && data['quote'] is Map) {
+        _quote = Map<String, dynamic>.from(data['quote'] as Map);
+      } else {
+        _quoteError = result['message'] as String? ??
+            'Could not estimate this route. Check both addresses and retry.';
+      }
+    });
   }
 
   // ── Crop loading ───────────────────────────────────────────────────────────
@@ -157,17 +229,21 @@ class _CreateTransportRequestScreenState
       return;
     }
 
+    if (_draftId == null && _quote == null) {
+      await _loadQuote();
+      return;
+    }
     setState(() => _submitting = true);
 
     final body = <String, dynamic>{
       'cropId': _selectedCrop!.id,
-      'quantityTonnes': double.parse(_qtyCtrl.text.trim()),
-      'unit': _unit,
+      'quantityTonnes': quantityInTonnes(_qtyCtrl.text, _unit)!,
+      'unit': 'TONNE',
       'pickupLocation': {'address': _pickupCtrl.text.trim()},
       'destination': {'address': _destCtrl.text.trim()},
       'requestedPickupTime': _pickupTime!.toIso8601String(),
       'deliveryDeadline': _deadline!.toIso8601String(),
-      if (_vehicleType != null) 'preferredVehicleType': _vehicleType,
+      'preferredVehicleType': _vehicleType,
       if (_budgetCtrl.text.trim().isNotEmpty)
         'budgetMax': double.tryParse(_budgetCtrl.text.trim()),
       if (_notesCtrl.text.trim().isNotEmpty) 'notes': _notesCtrl.text.trim(),
@@ -175,22 +251,35 @@ class _CreateTransportRequestScreenState
         'specialRequirements': _reqsCtrl.text.trim(),
     };
 
-    final res = await TransportRequestService.createRequest(body);
+    if (_draftId == null) {
+      final created = await TransportRequestService.createRequest(body);
+      if (!mounted) return;
+      final data = created['data'];
+      final request = data is Map ? data['request'] : null;
+      if (created['ok'] != true || request is! Map || request['_id'] == null) {
+        setState(() {
+          _submitting = false;
+          _submitError =
+              created['message'] as String? ?? 'Failed to create request.';
+        });
+        return;
+      }
+      _draftId = request['_id'].toString();
+    }
+    final res = await TransportRequestService.submitRequest(_draftId!);
     if (!mounted) return;
     setState(() => _submitting = false);
-
     if (res['ok'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Transport request created!'),
-          backgroundColor: AppTheme.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
+            content: Text('Transport request submitted!'),
+            backgroundColor: AppTheme.primary,
+            behavior: SnackBarBehavior.floating),
       );
-      Navigator.of(context).pop(true); // signal parent to refresh
+      Navigator.of(context).pop(true);
     } else {
       setState(() => _submitError =
-          (res['message'] as String?) ?? 'Failed to create request.');
+          'Draft saved. Retry submitting it. ${res['message'] ?? ''}');
     }
   }
 
@@ -209,7 +298,7 @@ class _CreateTransportRequestScreenState
           child: Divider(height: 1, color: AppTheme.border),
         ),
       ),
-      body: _buildBody(),
+      body: AbsorbPointer(absorbing: _submitting, child: _buildBody()),
     );
   }
 
@@ -235,96 +324,127 @@ class _CreateTransportRequestScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Crop & Cargo ──────────────────────────────────────────────
-            _sectionHeader('Crop & Cargo'),
-            _buildCropSelector(),
-            const SizedBox(height: 14),
-            _buildQuantityRow(),
+            IgnorePointer(
+              ignoring: _draftId != null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Crop & Cargo ──────────────────────────────────────────────
+                  _sectionHeader('Crop & Cargo'),
+                  _buildCropSelector(),
+                  const SizedBox(height: 14),
+                  _buildQuantityRow(),
 
-            // ── Locations ─────────────────────────────────────────────────
-            const SizedBox(height: 22),
-            _sectionHeader('Locations'),
-            TextFormField(
-              controller: _pickupCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Pickup Address *',
-                prefixIcon: Icon(Icons.location_on_outlined),
-              ),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Required' : null,
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _destCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Delivery Address *',
-                prefixIcon: Icon(Icons.flag_outlined),
-              ),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Required' : null,
-            ),
+                  // ── Locations ─────────────────────────────────────────────────
+                  const SizedBox(height: 22),
+                  _sectionHeader('Locations'),
+                  TextFormField(
+                    controller: _pickupCtrl,
+                    focusNode: _pickupFocus,
+                    onTapOutside: (_) => _pickupFocus.unfocus(),
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => _invalidateQuote(),
+                    decoration: const InputDecoration(
+                      labelText: 'Pickup Address *',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                    ),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _destCtrl,
+                    focusNode: _destFocus,
+                    onTapOutside: (_) => _destFocus.unfocus(),
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) {
+                      _destFocus.unfocus();
+                      _scheduleQuote();
+                    },
+                    onChanged: (_) => _invalidateQuote(),
+                    decoration: const InputDecoration(
+                      labelText: 'Delivery Address *',
+                      prefixIcon: Icon(Icons.flag_outlined),
+                    ),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
 
-            // ── Schedule ──────────────────────────────────────────────────
-            const SizedBox(height: 22),
-            _sectionHeader('Schedule'),
-            _DateTimeTile(
-              label: 'Pickup Date & Time *',
-              value: _pickupTime,
-              onTap: () => _pickDateTime(true),
-            ),
-            const SizedBox(height: 14),
-            _DateTimeTile(
-              label: 'Delivery Deadline *',
-              value: _deadline,
-              onTap: () => _pickDateTime(false),
-            ),
+                  const SizedBox(height: 22),
+                  _sectionHeader('Vehicle & estimate'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _vehicleType,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Preferred Vehicle Type'),
+                    items: [
+                      ..._vehicleTypes.map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t.replaceAll('_', ' ')),
+                          )),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _vehicleType = v);
+                      _invalidateQuote();
+                      FocusScope.of(context).unfocus();
+                      _scheduleQuote();
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  _buildEstimate(),
+                  const SizedBox(height: 14),
 
-            // ── Preferences ───────────────────────────────────────────────
-            const SizedBox(height: 22),
-            _sectionHeader('Preferences (optional)'),
-            DropdownButtonFormField<String>(
-              initialValue: _vehicleType,
-              isExpanded: true,
-              decoration:
-                  const InputDecoration(labelText: 'Preferred Vehicle Type'),
-              items: [
-                const DropdownMenuItem<String>(
-                    value: null, child: Text('Any vehicle type')),
-                ..._vehicleTypes.map((t) => DropdownMenuItem(
-                      value: t,
-                      child: Text(t.replaceAll('_', ' ')),
-                    )),
-              ],
-              onChanged: (v) => setState(() => _vehicleType = v),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _budgetCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Max Budget (₹)',
-                prefixIcon: Icon(Icons.currency_rupee),
+                  // ── Schedule ──────────────────────────────────────────────────
+                  const SizedBox(height: 22),
+                  _sectionHeader('Schedule'),
+                  _DateTimeTile(
+                    label: 'Pickup Date & Time *',
+                    value: _pickupTime,
+                    onTap: () => _pickDateTime(true),
+                  ),
+                  const SizedBox(height: 14),
+                  _DateTimeTile(
+                    label: 'Delivery Deadline *',
+                    value: _deadline,
+                    onTap: () => _pickDateTime(false),
+                  ),
+
+                  const SizedBox(height: 22),
+                  _sectionHeader('Preferences'),
+                  TextFormField(
+                    controller: _budgetCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Max Budget (₹)',
+                      prefixIcon: Icon(Icons.currency_rupee),
+                    ),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) {
+                        return null;
+                      }
+                      final amount = double.tryParse(v.trim());
+                      if (amount == null || !amount.isFinite || amount < 0) {
+                        return 'Enter a valid amount';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _reqsCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                        labelText: 'Special Requirements'),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _notesCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Notes'),
+                  ),
+                ],
               ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return null; // optional
-                if (double.tryParse(v.trim()) == null) {
-                  return 'Enter a valid amount';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _reqsCtrl,
-              maxLines: 2,
-              decoration:
-                  const InputDecoration(labelText: 'Special Requirements'),
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _notesCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Notes'),
             ),
 
             // ── Error banner ──────────────────────────────────────────────
@@ -347,7 +467,9 @@ class _CreateTransportRequestScreenState
                         child: CircularProgressIndicator(
                             color: Colors.white, strokeWidth: 2),
                       )
-                    : const Text('Create Request'),
+                    : Text(_draftId == null
+                        ? 'Submit Request'
+                        : 'Retry Submission'),
               ),
             ),
             const SizedBox(height: 24),
@@ -525,6 +647,10 @@ class _CreateTransportRequestScreenState
           flex: 3,
           child: TextFormField(
             controller: _qtyCtrl,
+            onChanged: (_) {
+              _invalidateQuote();
+              _scheduleQuote();
+            },
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
               labelText: 'Quantity *',
@@ -532,8 +658,9 @@ class _CreateTransportRequestScreenState
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Required';
-              final n = double.tryParse(v.trim());
-              if (n == null || n <= 0) return 'Enter a valid quantity';
+              if (quantityInTonnes(v, _unit) == null) {
+                return 'Enter 1 kg to 1,000 tonnes';
+              }
               return null;
             },
           ),
@@ -550,12 +677,88 @@ class _CreateTransportRequestScreenState
                       child: Text(u),
                     ))
                 .toList(),
-            onChanged: (v) => setState(() => _unit = v!),
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _unit = v);
+              _invalidateQuote();
+              _scheduleQuote();
+            },
           ),
         ),
       ],
     );
   }
+
+  Widget _buildEstimate() {
+    final quote = _quote;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.25)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Icons.route_outlined, color: AppTheme.primary),
+          SizedBox(width: 8),
+          Text('Route estimate', style: TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 10),
+        if (_loadingQuote)
+          const LinearProgressIndicator()
+        else if (quote != null) ...[
+          Wrap(spacing: 20, runSpacing: 10, children: [
+            _estimateValue('Distance', '${quote['distanceKm']} km'),
+            _estimateValue(
+                'Travel time',
+                formatTravelDuration(
+                    (quote['estimatedDurationSeconds'] as num?) ?? 0)),
+            _estimateValue('Estimated fare', '₹${quote['totalFare']}'),
+          ]),
+          const SizedBox(height: 10),
+          Text('From: ${quote['pickupLabel'] ?? _pickupCtrl.text}',
+              style: const TextStyle(fontSize: 12)),
+          Text('To: ${quote['destinationLabel'] ?? _destCtrl.text}',
+              style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 6),
+          Text(
+              'Planning estimate · ${quote['routeSource']} · excludes traffic and tolls',
+              style:
+                  const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+        ] else ...[
+          Text(
+              _quoteError ??
+                  'Enter both addresses and cargo quantity to calculate the route.',
+              style:
+                  const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+          if (_quoteError != null)
+            TextButton(
+                onPressed: _loadQuote, child: const Text('Retry estimate')),
+        ],
+        const SizedBox(height: 6),
+        const Text(
+            'Address lookup uses external routing services. OpenStreetMap contributors.',
+            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+      ]),
+    );
+  }
+
+  Widget _estimateValue(String label, String value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label,
+              style:
+                  const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.primary)),
+        ],
+      );
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 

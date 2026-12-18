@@ -42,6 +42,7 @@ class ApiClient {
   static Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
+    Duration? timeout,
   }) =>
       _execute(
         () async {
@@ -55,6 +56,7 @@ class ApiClient {
         path: path,
         body: body,
         method: 'POST',
+        timeout: timeout ?? _timeout,
       );
 
   static Future<Map<String, dynamic>> patch(
@@ -93,9 +95,10 @@ class ApiClient {
     Map<String, dynamic>? body,
     String method = 'GET',
     bool isRetry = false,
+    Duration timeout = _timeout,
   }) async {
     try {
-      final res = await request().timeout(_timeout);
+      final res = await request().timeout(timeout);
 
       // Fast path — success or a non-auth error
       if (res.statusCode != 401) return _parse(res);
@@ -125,6 +128,7 @@ class ApiClient {
         query: query,
         body: body,
         method: method,
+        timeout: timeout,
         isRetry: true, // prevent infinite loop
       );
     } catch (e) {

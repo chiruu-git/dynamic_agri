@@ -19,7 +19,7 @@ const {
 } = require('../../constants/requestStatus.constants');
 const { ADMIN_ROLES, ROLES } = require('../../constants/roles.constants');
 
-const { calculateFare } = require('../../services/pricingService');
+const { calculateFare, estimateDurationSeconds } = require('../../services/pricingService');
 const { getRoadDistanceKm } = require('../../services/routeDistanceService');
 const { pgPool } = require('../../config/postgres');
 
@@ -57,28 +57,35 @@ const getTransportQuote = async (data) => {
     );
   }
 
+  if (!Number.isFinite(route.distanceKm) || route.distanceKm <= 0) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, 'The pickup and destination must have a driving distance greater than zero.');
+  }
+
   const { rows } = await pgPool.query(
-    `SELECT value FROM pricing_config
-     WHERE key = 'BASE_TRANSPORT_TARIFF_PER_KM'
-     LIMIT 1`
+    `SELECT key, value FROM pricing_config
+     WHERE key IN ('VEHICLE_RATE_PER_KM_PER_TONNE', 'BASE_TRANSPORT_TARIFF_PER_KM')`
   );
-  const configuredRate = rows.length > 0 ? Number(rows[0].value) : undefined;
+  const config = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  const { VEHICLE_BASE_RATES } = require('../../constants/vehicleTypes.constants');
+  const vehicleRate = Number(config.VEHICLE_RATE_PER_KM_PER_TONNE?.[data.preferredVehicleType]);
+  const baseRate = Number(config.BASE_TRANSPORT_TARIFF_PER_KM);
+  // A legacy base tariff scales the default vehicle rates proportionally.
+  const configuredRate = vehicleRate > 0 ? vehicleRate
+    : baseRate > 0 ? baseRate * VEHICLE_BASE_RATES[data.preferredVehicleType] / VEHICLE_BASE_RATES.TRUCK
+    : undefined;
 
   return {
-    ...calculateFare(
-      route.distanceKm,
-      data.preferredVehicleType,
-      data.quantityTonnes,
-      configuredRate
-    ),
-    estimatedDuration: route.duration,
+    ...calculateFare(route.distanceKm, data.preferredVehicleType, data.quantityTonnes, configuredRate),
+    estimatedDurationSeconds: estimateDurationSeconds(route.distanceKm, data.preferredVehicleType, route.durationSeconds),
+    pickupLabel: route.pickupLabel,
+    destinationLabel: route.destinationLabel,
+    routeSource: route.source,
   };
 };
 
 /**
- * Create a draft transport request.
- * Pricing is not persisted here because the existing database schema
- * has not yet been verified to contain fare and distance columns.
+ * Create a draft transport request with a server-calculated estimate when
+ * a vehicle is selected.
  */
 const createRequest = async (requesterId, data, actor) => {
   const crop = await CropRepo.findById(data.cropId);
@@ -100,8 +107,11 @@ const createRequest = async (requesterId, data, actor) => {
     );
   }
 
+  const routeEstimate = data.preferredVehicleType
+    ? await getTransportQuote(data) : null;
   const request = await TRRepo.create({
     requesterId,
+    routeEstimate,
     cropId: data.cropId,
     cropName: crop.name,
     cropCategory: crop.category,
@@ -272,6 +282,30 @@ const updateRequest = async (requestId, updates, actorId) => {
 
   if (updates.deliveryDeadline !== null && updates.deliveryDeadline !== undefined) {
     fields.deliveryDeadline = new Date(updates.deliveryDeadline);
+  }
+
+  if (updates.pickupLocation) {
+    const p = updates.pickupLocation;
+    Object.assign(fields, { pickupAddress: p.address, pickupCity: p.city ?? null,
+      pickupState: p.state ?? null, pickupLng: p.coordinates?.[0] ?? null,
+      pickupLat: p.coordinates?.[1] ?? null });
+  }
+  if (updates.destination) {
+    const p = updates.destination;
+    Object.assign(fields, { destinationAddress: p.address, destinationCity: p.city ?? null,
+      destinationState: p.state ?? null, destinationLng: p.coordinates?.[0] ?? null,
+      destinationLat: p.coordinates?.[1] ?? null });
+  }
+
+  if (updates.quantityTonnes !== undefined || updates.preferredVehicleType !== undefined ||
+      updates.pickupLocation || updates.destination) {
+    const vehicle = updates.preferredVehicleType ?? request.preferredVehicleType;
+    fields.routeEstimate = vehicle ? await getTransportQuote({
+      pickupLocation: updates.pickupLocation ?? request.pickupLocation,
+      destination: updates.destination ?? request.destination,
+      quantityTonnes: updates.quantityTonnes ?? request.quantityTonnes,
+      preferredVehicleType: vehicle,
+    }) : null;
   }
 
   return TRRepo.updateById(requestId, fields);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/transport_estimate.dart';
 import '../../core/theme.dart';
 import '../../models/quotation.dart';
 import '../../models/transport_request.dart';
@@ -151,6 +152,18 @@ class _State extends State<RequestDetailsScreen> {
           _info('Destination', req.destination.display),
         ]),
         const SizedBox(height: 12),
+        if (req.routeEstimate != null) ...[
+          _card('Route estimate', [
+            _info('Distance', "${req.routeEstimate!['distanceKm']} km"),
+            _info(
+                'Travel time',
+                formatTravelDuration(
+                    (req.routeEstimate!['estimatedDurationSeconds'] as num?) ??
+                        0)),
+            _info('Estimated fare', "₹${req.routeEstimate!['totalFare']}"),
+          ]),
+          const SizedBox(height: 12),
+        ],
         _card('Schedule', [
           _info('Pickup Time', _fmt(req.requestedPickupTime)),
           _info('Deadline', _fmt(req.deliveryDeadline)),

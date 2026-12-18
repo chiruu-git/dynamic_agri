@@ -20,7 +20,7 @@ const zCoord = z.object({
 
 const requestBodyShape = z.object({
   cropId:              zUUID,
-  quantityTonnes:      z.coerce.number().min(0.1).max(1000),
+  quantityTonnes:      z.coerce.number().min(0.001).max(1000),
   unit:                z.enum(['TONNE', 'KG', 'QUINTAL']).default('TONNE'),
   pickupLocation:      zCoord,
   destination:         zCoord,
@@ -30,6 +30,13 @@ const requestBodyShape = z.object({
   budgetMax:           z.coerce.number().min(0).optional(),
   specialRequirements: z.string().trim().max(500).optional(),
   notes:               z.string().trim().max(1000).optional(),
+}).strict();
+
+const quoteRequestSchema = z.object({
+  pickupLocation: zCoord,
+  destination: zCoord,
+  preferredVehicleType: z.enum(ALL_VEHICLE_TYPES),
+  quantityTonnes: z.number().finite().min(0.001).max(1000),
 }).strict();
 
 // Create requires the deadline > pickup cross-field check
@@ -53,6 +60,7 @@ const cancelRequestSchema = z.object({
 
 module.exports = {
   createRequestSchema,
+  quoteRequestSchema,
   updateRequestSchema,
   listRequestsQuerySchema,
   cancelRequestSchema,

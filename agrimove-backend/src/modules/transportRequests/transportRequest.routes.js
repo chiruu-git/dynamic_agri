@@ -8,6 +8,7 @@ const authorize    = require('../../middlewares/authorize.middleware');
 const validate    = require('../../middlewares/validate.middleware');
 const {
   createRequestSchema,
+  quoteRequestSchema,
   updateRequestSchema,
   listRequestsQuerySchema,
   cancelRequestSchema
@@ -29,6 +30,7 @@ router.use(authenticate);
 router.post(
   '/quote',
   authorize(...REQUESTER_ROLES),
+  validate(quoteRequestSchema),
   ctrl.getTransportQuote
 );
 
