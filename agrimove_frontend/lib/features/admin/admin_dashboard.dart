@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../services/admin_service.dart';
 import '../../shared/empty_state.dart';
 import 'admin_users_screen.dart';
@@ -268,37 +269,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   Widget _buildWelcome() {
     final name = _fullName?.isNotEmpty == true ? _fullName! : 'Admin';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6D28D9), Color(0xFF7C3AED)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(children: [
-        Expanded(
-            child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Welcome, $name 👋',
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white)),
-            const SizedBox(height: 6),
-            const Text('Platform overview and management console.',
-                style: TextStyle(
-                    fontSize: 13, color: Color(0xFFEDE9FE), height: 1.4)),
-          ],
-        )),
-        const SizedBox(width: 12),
-        const Icon(Icons.admin_panel_settings_outlined,
-            size: 48, color: Color(0xFFEDE9FE)),
-      ]),
+    return DashboardBanner(
+      section: 'Administration',
+      title: 'Welcome, $name',
+      description: 'Review platform activity and manage operations.',
     );
   }
 

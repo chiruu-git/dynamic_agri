@@ -11,8 +11,10 @@ import '../../core/theme.dart';
 /// Resend: POST /api/v1/auth/resend-otp with a cooldown to prevent spam.
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
+  final bool deliveryPending;
 
-  const VerifyEmailScreen({super.key, required this.email});
+  const VerifyEmailScreen(
+      {super.key, required this.email, this.deliveryPending = false});
 
   @override
   State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -184,8 +186,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'We sent a 6-digit verification code to:',
+        Text(
+          widget.deliveryPending
+              ? 'Request a verification code for:'
+              : 'We sent a 6-digit verification code to:',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
         ),

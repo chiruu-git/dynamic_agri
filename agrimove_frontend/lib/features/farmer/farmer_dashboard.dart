@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../core/constants.dart';
 import '../../models/transport_request.dart';
 import '../../services/transport_request_service.dart';
@@ -215,49 +216,10 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
   }
 
   Widget _buildWelcomeSection() {
-    final greeting =
-        _fullName.isNotEmpty ? 'Welcome, $_fullName' : 'Welcome back';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF16A34A), Color(0xFF22C55E)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  greeting,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Arrange reliable transport for your crops and get ranked vehicle recommendations instantly.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFDCFCE7),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Icon(Icons.grass, size: 48, color: Color(0xFFDCFCE7)),
-        ],
-      ),
+    return DashboardBanner(
+      section: 'Farmer workspace',
+      title: _fullName.isNotEmpty ? 'Welcome, $_fullName' : 'Welcome back',
+      description: 'Plan transport for your crops and follow your deliveries.',
     );
   }
 

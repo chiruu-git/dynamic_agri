@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../models/logistics_provider.dart';
 import '../../services/booking_service.dart';
 import '../../services/driver_service.dart';
@@ -301,42 +302,10 @@ class _LogisticsDashboardState extends State<LogisticsDashboard> {
 
   Widget _buildWelcome() {
     final name = _fullName?.isNotEmpty == true ? _fullName! : 'Provider';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1D4ED8), Color(0xFF2563EB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Welcome, $name 👋',
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
-                const SizedBox(height: 6),
-                const Text(
-                  'Manage your fleet, drivers, bookings\nand active deliveries from here.',
-                  style: TextStyle(
-                      fontSize: 13, color: Color(0xFFBFDBFE), height: 1.4),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Icon(Icons.local_shipping_outlined,
-              size: 48, color: Color(0xFFBFDBFE)),
-        ],
-      ),
+    return DashboardBanner(
+      section: 'Logistics workspace',
+      title: 'Welcome, $name',
+      description: 'Manage your fleet, drivers and active deliveries.',
     );
   }
 

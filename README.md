@@ -88,6 +88,12 @@ The launcher creates the local environment file on first run, builds the contain
 
 To stop the containers, run `docker compose down` from the repository directory. The database volume persists across restarts.
 
+## Interface design
+
+The responsive sign-in and registration screens and role dashboards use a shared mint, lavender and dark-green palette, rounded controls and an original route illustration. The visual direction is inspired by [Awsmd’s Fitness App UI](https://dribbble.com/shots/22303434-Fitness-App-UI).
+
+For local registration, verification messages appear in the [Mailpit inbox](http://localhost:8025). If delivery fails after an account is created, continue to the verification screen and request a new code once the local inbox is available.
+
 ## Route and fare estimates
 
 In **Create Transport Request**, enter the crop quantity, pickup and delivery addresses, and select a vehicle. Include the village or city and state in each address. After leaving the address fields, the app calculates driving distance, estimated travel time and fare. Changing the vehicle or quantity refreshes the estimate. The submitted request retains the server-calculated estimate and displays it in request details.

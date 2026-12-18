@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../models/driver.dart';
 import '../../models/trip.dart';
 import '../../services/driver_service.dart';
@@ -235,39 +236,10 @@ class _DriverDashboardState extends State<DriverDashboard> {
 
   Widget _buildWelcome() {
     final name = _fullName?.isNotEmpty == true ? _fullName! : 'Driver';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF59E0B), Color(0xFFFBBF24)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Welcome, $name 👋',
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              const SizedBox(height: 6),
-              const Text(
-                  'Your assigned deliveries and trip\nstatus are shown below.',
-                  style: TextStyle(
-                      fontSize: 13, color: Color(0xFFFEF3C7), height: 1.4)),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Icon(Icons.local_shipping_outlined,
-            size: 48, color: Color(0xFFFEF3C7)),
-      ]),
+    return DashboardBanner(
+      section: 'Driver workspace',
+      title: 'Welcome, $name',
+      description: 'Review your assigned deliveries and trip status.',
     );
   }
 

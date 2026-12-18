@@ -3,6 +3,7 @@ import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
 import 'verify_email_screen.dart';
+import 'auth_frame.dart';
 
 /// Registration screen — POST /api/v1/auth/register
 ///
@@ -46,6 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirm = true;
   bool _loading = false;
   String? _errorMsg;
+  String? _createdEmail;
 
   @override
   void dispose() {
@@ -115,6 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMsg = null;
     });
 
+    final submittedEmail = _emailCtrl.text.trim();
     final result = await AuthService.register(
       fullName: _nameCtrl.text,
       email: _emailCtrl.text,
@@ -137,312 +140,176 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
     } else {
-      setState(() => _errorMsg = result.errorMessage);
+      setState(() {
+        _errorMsg =
+            result.errorMessage ?? 'Registration could not be completed.';
+        if (_accountCreated) _createdEmail = submittedEmail;
+      });
     }
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
+  bool get _accountCreated =>
+      _errorMsg?.toLowerCase().contains('account created but') == true;
+
+  void _continueVerification() {
+    Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (_) => VerifyEmailScreen(
+                email: _createdEmail ?? _emailCtrl.text.trim(),
+                deliveryPending: true)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: AppTheme.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              size: 18, color: AppTheme.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Create Account',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        centerTitle: true,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppTheme.border),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // ── Brand header ─────────────────────────────────────────
-                    Center(
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryLight,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: AppTheme.primary.withValues(alpha: 0.25)),
-                        ),
-                        child: const Icon(Icons.agriculture,
-                            size: 26, color: AppTheme.primary),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Center(
-                      child: Text(
-                        AppConstants.appName,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryDark,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Center(
-                      child: Text(
-                        'Join the smart agricultural transport network',
-                        style: TextStyle(
-                            fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
+    return AuthFrame(
+      title: 'Create account',
+      subtitle: 'Join the AgriMove transport network.',
+      footer: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('Already have an account?',
+                style: TextStyle(color: AppTheme.textSecondary)),
+            TextButton(
+                onPressed: () =>
+                    Navigator.pushReplacementNamed(context, AppRoutes.login),
+                child: const Text('Sign in')),
+          ]),
+      child: Form(
+          key: _formKey,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Full Name
+            TextFormField(
+              controller: _nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Full Name',
+                prefixIcon: Icon(Icons.person_outline),
+                hintText: 'e.g. Rahul Sharma',
+              ),
+              validator: _validateName,
+            ),
+            const SizedBox(height: 16),
 
-                    // ── Form card ────────────────────────────────────────────
-                    Container(
-                      padding: EdgeInsets.all(
-                        MediaQuery.sizeOf(context).width < 480 ? 16 : 24,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Your details',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
+            // Email
+            TextFormField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Email Address',
+                prefixIcon: Icon(Icons.email_outlined),
+                hintText: 'you@example.com',
+              ),
+              validator: _validateEmail,
+            ),
+            const SizedBox(height: 16),
 
-                          // Full Name
-                          TextFormField(
-                            controller: _nameCtrl,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
-                              prefixIcon: Icon(Icons.person_outline),
-                              hintText: 'e.g. Rahul Sharma',
-                            ),
-                            validator: _validateName,
-                          ),
-                          const SizedBox(height: 16),
+            // Phone
+            TextFormField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              maxLength: 10,
+              decoration: const InputDecoration(
+                labelText: 'Mobile Number',
+                prefixIcon: Icon(Icons.phone_outlined),
+                prefixText: '+91  ',
+                hintText: '9XXXXXXXXX',
+                counterText: '',
+              ),
+              validator: _validatePhone,
+            ),
+            const SizedBox(height: 16),
 
-                          // Email
-                          TextFormField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Address',
-                              prefixIcon: Icon(Icons.email_outlined),
-                              hintText: 'you@example.com',
-                            ),
-                            validator: _validateEmail,
-                          ),
-                          const SizedBox(height: 16),
+            // Password
+            TextFormField(
+              controller: _passCtrl,
+              obscureText: _obscurePass,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(_obscurePass
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined),
+                  onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                ),
+                helperText: 'Min 8 chars, uppercase, lowercase & number',
+                helperMaxLines: 2,
+              ),
+              validator: _validatePassword,
+            ),
+            const SizedBox(height: 16),
 
-                          // Phone
-                          TextFormField(
-                            controller: _phoneCtrl,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
-                            maxLength: 10,
-                            decoration: const InputDecoration(
-                              labelText: 'Mobile Number',
-                              prefixIcon: Icon(Icons.phone_outlined),
-                              prefixText: '+91  ',
-                              hintText: '9XXXXXXXXX',
-                              counterText: '',
-                            ),
-                            validator: _validatePhone,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Password
-                          TextFormField(
-                            controller: _passCtrl,
-                            obscureText: _obscurePass,
-                            textInputAction: TextInputAction.next,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              prefixIcon: const Icon(Icons.lock_outlined),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscurePass
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined),
-                                onPressed: () => setState(
-                                    () => _obscurePass = !_obscurePass),
-                              ),
-                              helperText:
-                                  'Min 8 chars, uppercase, lowercase & number',
-                              helperMaxLines: 2,
-                            ),
-                            validator: _validatePassword,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Confirm Password
-                          TextFormField(
-                            controller: _confirmCtrl,
-                            obscureText: _obscureConfirm,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _onRegister(),
-                            decoration: InputDecoration(
-                              labelText: 'Confirm Password',
-                              prefixIcon: const Icon(Icons.lock_outlined),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscureConfirm
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined),
-                                onPressed: () => setState(
-                                    () => _obscureConfirm = !_obscureConfirm),
-                              ),
-                            ),
-                            validator: _validateConfirm,
-                          ),
-                          const SizedBox(height: 24),
-
-                          // Role selection
-                          const Text(
-                            'Choose your role',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Select the role that best describes you.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildRoleSelector(),
-
-                          // Backend error
-                          if (_errorMsg != null) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppTheme.error.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                    color:
-                                        AppTheme.error.withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(Icons.error_outline,
-                                      color: AppTheme.error, size: 16),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _errorMsg!,
-                                      style: const TextStyle(
-                                          color: AppTheme.error, fontSize: 13),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-
-                          // Submit
-                          ElevatedButton(
-                            onPressed: _loading ? null : _onRegister,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primary,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size.fromHeight(50),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                              textStyle: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w600),
-                            ),
-                            child: _loading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                        color: Colors.white, strokeWidth: 2),
-                                  )
-                                : const Text('Create Account'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Already have account
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const Text(
-                          'Already have an account?',
-                          style: TextStyle(
-                              fontSize: 13, color: AppTheme.textSecondary),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pushReplacementNamed(
-                              context, AppRoutes.login),
-                          child: const Text(
-                            'Sign In',
-                            style: TextStyle(
-                              color: AppTheme.primary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                  ],
+            // Confirm Password
+            TextFormField(
+              controller: _confirmCtrl,
+              obscureText: _obscureConfirm,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _onRegister(),
+              decoration: InputDecoration(
+                labelText: 'Confirm Password',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(_obscureConfirm
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined),
+                  onPressed: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
                 ),
               ),
+              validator: _validateConfirm,
             ),
-          ),
-        ),
-      ),
+            const SizedBox(height: 24),
+
+            // Role selection
+            const Text(
+              'Choose your role',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Select the role that best describes you.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _buildRoleSelector(),
+
+            if (_errorMsg != null) ...[
+              const SizedBox(height: 16),
+              AuthNotice(
+                message: _accountCreated
+                    ? 'Your account was created, but the verification email could not be delivered yet. Continue to the verification screen to request a new code.'
+                    : _errorMsg!,
+                onContinue: _accountCreated ? _continueVerification : null,
+              ),
+            ],
+            const SizedBox(height: 20),
+            if (!_accountCreated)
+              ElevatedButton(
+                  onPressed: _loading ? null : _onRegister,
+                  child: _loading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Create account')),
+          ])),
     );
   }
 

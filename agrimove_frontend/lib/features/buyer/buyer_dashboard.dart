@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../models/booking.dart';
 import '../../models/crop.dart';
 import '../../models/invoice.dart';
@@ -484,80 +485,24 @@ class _BuyerDashboardState extends State<BuyerDashboard> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Sourcing summary banner
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppTheme.primary, Colors.green.shade700],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.storefront, color: Colors.white, size: 24),
-                  SizedBox(width: 8),
-                  Text(
-                    'Direct Produce Sourcing',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Explore crops, verify shelf conditions, and dispatch verified farm-to-warehouse commercial freight.',
-                style:
-                    TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppTheme.primary,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                    ),
-                    onPressed: () => setState(() => _selectedTab = 1),
-                    child: const Text('Browse Produce',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white70),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                const CreateTransportRequestScreen()),
-                      ).then((_) => _loadAllData());
-                    },
-                    child: const Text('New Request'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        DashboardBanner(
+          section: 'Buyer workspace',
+          title: 'Direct produce sourcing',
+          description: 'Explore crops and arrange farm-to-warehouse transport.',
+          actions: Wrap(spacing: 10, runSpacing: 8, children: [
+            ElevatedButton(
+                onPressed: () => setState(() => _selectedTab = 1),
+                child: const Text('Browse produce')),
+            OutlinedButton(
+                onPressed: () {
+                  Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CreateTransportRequestScreen(),
+                      )).then((_) => _loadAllData());
+                },
+                child: const Text('New request')),
+          ]),
         ),
 
         const SizedBox(height: 18),

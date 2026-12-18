@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
+import '../../core/dashboard_banner.dart';
 import '../../models/booking.dart';
 import '../../models/invoice.dart';
 import '../../models/transport_request.dart';
@@ -319,62 +320,22 @@ class _AgentDashboardState extends State<AgentDashboard> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Aggregator Banner
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.purple.shade700, Colors.deepPurple.shade900],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.hub, color: Colors.white, size: 24),
-                  SizedBox(width: 8),
-                  Text(
-                    'Produce Aggregation & Dispatch',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Consolidate smallholder harvests, request full truckload commercial freight, and track transit dispatch.',
-                style:
-                    TextStyle(fontSize: 13, color: Colors.white70, height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.purple.shade700,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                ),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Aggregate Consignment',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const CreateTransportRequestScreen()),
-                  ).then((_) => _loadAllData());
-                },
-              ),
-            ],
+        DashboardBanner(
+          section: 'Agent workspace',
+          title: 'Produce aggregation & dispatch',
+          description:
+              'Consolidate harvests, arrange freight and track dispatch.',
+          color: AppTheme.lavender,
+          actions: ElevatedButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Aggregate consignment'),
+            onPressed: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CreateTransportRequestScreen(),
+                  )).then((_) => _loadAllData());
+            },
           ),
         ),
 
