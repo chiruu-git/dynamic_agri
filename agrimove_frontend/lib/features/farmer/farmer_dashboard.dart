@@ -5,6 +5,8 @@ import '../../core/dashboard_banner.dart';
 import '../../core/constants.dart';
 import '../../models/transport_request.dart';
 import '../../services/transport_request_service.dart';
+import '../../services/user_profile_service.dart';
+import 'farmer_profile_screen.dart';
 import 'my_requests_screen.dart';
 import 'create_transport_request_screen.dart';
 import 'request_details_screen.dart';
@@ -38,7 +40,8 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
       _error = null;
     });
 
-    final name = await AuthService.getFullName();
+    final cachedName = await AuthService.getFullName();
+    final profileFuture = UserProfileService.getProfile();
     final results = await Future.wait([
       TransportRequestService.getMyRequests(status: 'OPEN', page: 1),
       TransportRequestService.getMyRequests(status: 'BOOKED', page: 1),
@@ -46,6 +49,11 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
       TransportRequestService.getMyRequests(page: 1),
     ]);
 
+    final profileResult = await profileFuture;
+    final profileData = profileResult['data'];
+    final user = profileData is Map ? profileData['user'] : null;
+    final name =
+        user is Map ? user['fullName']?.toString() ?? cachedName : cachedName;
     if (!mounted) return;
 
     final failed = results.where((res) => res['ok'] != true).toList();
@@ -96,7 +104,7 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
       case 2:
         _openCreateRequest();
       case 3:
-        _showComingSoon('Profile');
+        setState(() => _currentIndex = 3);
     }
   }
 
@@ -166,6 +174,11 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
   }
 
   Widget _buildBody() {
+    if (_currentIndex == 3) {
+      return FarmerProfileScreen(onNameChanged: (name) {
+        if (mounted) setState(() => _fullName = name);
+      });
+    }
     if (_loading) {
       return const Center(
           child: CircularProgressIndicator(color: AppTheme.primary));
@@ -441,18 +454,6 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
           label: 'Profile',
         ),
       ],
-    );
-  }
-
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature coming in next sprint'),
-        backgroundColor: AppTheme.primary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        duration: const Duration(seconds: 2),
-      ),
     );
   }
 
