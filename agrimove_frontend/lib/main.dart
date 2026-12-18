@@ -5,7 +5,6 @@ import 'core/nav_service.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/register_screen.dart';
-import 'features/auth/verify_email_screen.dart';
 import 'features/farmer/farmer_dashboard.dart';
 import 'features/buyer/buyer_dashboard.dart';
 import 'features/agent/agent_dashboard.dart';
@@ -38,16 +37,6 @@ class AgriMoveApp extends StatelessWidget {
         AppRoutes.logisticsProvider: (_) => const LogisticsDashboard(),
         AppRoutes.driver: (_) => const DriverDashboard(),
         AppRoutes.admin: (_) => const AdminDashboard(),
-      },
-      onGenerateRoute: (settings) {
-        if (settings.name == AppRoutes.verifyEmail) {
-          final email = (settings.arguments as String?) ?? '';
-          return MaterialPageRoute(
-            settings: settings,
-            builder: (_) => VerifyEmailScreen(email: email),
-          );
-        }
-        return null; // fall through to routes table
       },
     );
   }

@@ -358,8 +358,8 @@ const run = async () => {
 
     assert(
       r.body.data?.user?.status ===
-        'PENDING_VERIFICATION',
-      'status must be PENDING_VERIFICATION'
+        'ACTIVE',
+      'status must be ACTIVE (no OTP step)'
     );
 
     farmerId = r.body.data?.user?._id;

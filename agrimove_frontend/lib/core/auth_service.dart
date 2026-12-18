@@ -9,19 +9,21 @@ import 'storage_keys.dart';
 // ── Result classes ─────────────────────────────────────────────────────────
 
 /// Result returned by [AuthService.register].
+/// Registration signs the user in immediately (no OTP step), so [route] is
+/// the named dashboard route to push on success.
 class RegisterResult {
   final bool success;
-  final String? message;
+  final String? route;
   final String? errorMessage;
 
   const RegisterResult._({
     required this.success,
-    this.message,
+    this.route,
     this.errorMessage,
   });
 
-  factory RegisterResult.ok(String message) =>
-      RegisterResult._(success: true, message: message);
+  factory RegisterResult.ok(String route) =>
+      RegisterResult._(success: true, route: route);
 
   factory RegisterResult.fail(String error) =>
       RegisterResult._(success: false, errorMessage: error);
@@ -29,19 +31,15 @@ class RegisterResult {
 
 /// Result returned by [AuthService.login].
 /// [route] is the named route to push on success.
-/// [requiresEmailVerification] is true when the backend returns HTTP 403
-/// because the account exists but the email has not been verified yet.
 class LoginResult {
   final bool success;
   final String? route;
   final String? errorMessage;
-  final bool requiresEmailVerification;
 
   const LoginResult._({
     required this.success,
     this.route,
     this.errorMessage,
-    this.requiresEmailVerification = false,
   });
 
   factory LoginResult.ok(String route) =>
@@ -49,32 +47,6 @@ class LoginResult {
 
   factory LoginResult.fail(String error) =>
       LoginResult._(success: false, errorMessage: error);
-
-  /// Used when the backend returns HTTP 403 for an unverified email.
-  factory LoginResult.unverified(String message) => LoginResult._(
-        success: false,
-        errorMessage: message,
-        requiresEmailVerification: true,
-      );
-}
-
-/// Result returned by [AuthService.verifyEmail].
-class VerifyEmailResult {
-  final bool success;
-  final String? route;
-  final String? errorMessage;
-
-  const VerifyEmailResult._({
-    required this.success,
-    this.route,
-    this.errorMessage,
-  });
-
-  factory VerifyEmailResult.ok(String route) =>
-      VerifyEmailResult._(success: true, route: route);
-
-  factory VerifyEmailResult.fail(String message) =>
-      VerifyEmailResult._(success: false, errorMessage: message);
 }
 
 // ── AuthService ────────────────────────────────────────────────────────────
@@ -92,7 +64,8 @@ class AuthService {
 
   /// POST /api/v1/auth/register
   /// Body: { fullName, email, phone, password, role }
-  /// Returns 201 on success — no token issued. Backend sends OTP to email.
+  /// Returns 201 with an access token (and refresh cookie) — the user is
+  /// signed in straight away, there is no OTP / email verification step.
   static Future<RegisterResult> register({
     required String fullName,
     required String email,
@@ -118,9 +91,18 @@ class AuthService {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode == 201 && body['success'] == true) {
-        final msg = (body['message'] as String?) ??
-            'Registration successful. Please check your email for the verification code.';
-        return RegisterResult.ok(msg);
+        final data = body['data'] as Map<String, dynamic>;
+        final user = data['user'] as Map<String, dynamic>;
+        final token = data['accessToken'] as String;
+        final userRole = (user['role'] ?? '') as String;
+
+        await _storeSession(
+          response: response,
+          accessToken: token,
+          user: user,
+        );
+
+        return RegisterResult.ok(_roleToRoute(userRole));
       }
 
       final message = (body['message'] as String?) ??
@@ -169,13 +151,6 @@ class AuthService {
         return LoginResult.ok(_roleToRoute(role));
       }
 
-      // HTTP 403 = account exists but email not yet verified
-      if (response.statusCode == 403) {
-        final message = (body['message'] as String?) ??
-            'Please verify your email address before logging in.';
-        return LoginResult.unverified(message);
-      }
-
       final message =
           (body['message'] as String?) ?? 'Login failed. Please try again.';
       return LoginResult.fail(message);
@@ -184,81 +159,6 @@ class AuthService {
     } catch (_) {
       return LoginResult.fail(
           'Unexpected error. Check your connection and try again.');
-    }
-  }
-
-  // ── Verify Email OTP ──────────────────────────────────────────────────────
-
-  /// POST /api/v1/auth/verify-email
-  /// Body: { email, otp }
-  /// On success stores accessToken + refreshToken (from Set-Cookie) + user data.
-  static Future<VerifyEmailResult> verifyEmail({
-    required String email,
-    required String otp,
-  }) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse(ApiConfig.verifyEmail),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'email': email.trim().toLowerCase(),
-              'otp': otp.trim(),
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-      if (response.statusCode == 200 && body['success'] == true) {
-        final data = body['data'] as Map<String, dynamic>;
-        final user = data['user'] as Map<String, dynamic>;
-        final token = data['accessToken'] as String;
-        final role = (user['role'] ?? '') as String;
-
-        await _storeSession(
-          response: response,
-          accessToken: token,
-          user: user,
-        );
-
-        return VerifyEmailResult.ok(_roleToRoute(role));
-      }
-
-      final message =
-          (body['message'] as String?) ?? 'Email verification failed.';
-      return VerifyEmailResult.fail(message);
-    } on http.ClientException catch (e) {
-      return VerifyEmailResult.fail('Cannot reach server: ${e.message}');
-    } catch (_) {
-      return VerifyEmailResult.fail('Unexpected error. Please try again.');
-    }
-  }
-
-  // ── Resend OTP ────────────────────────────────────────────────────────────
-
-  /// POST /api/v1/auth/resend-otp
-  /// Body: { email }
-  /// Returns null on success, or an error message string on failure.
-  static Future<String?> resendOtp(String email) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse(ApiConfig.resendOtp),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'email': email.trim().toLowerCase()}),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-      if (response.statusCode == 200 && body['success'] == true) {
-        return null; // success — no error
-      }
-
-      return (body['message'] as String?) ?? 'Could not resend OTP.';
-    } catch (_) {
-      return 'Could not resend OTP. Check your connection.';
     }
   }
 
@@ -501,7 +401,7 @@ class AuthService {
         value: user['fullName']?.toString() ?? '');
 
     // Extract the refresh token JWT from the Set-Cookie header.
-    // The backend sets one cookie named "refreshToken" on every login/verify.
+    // The backend sets one cookie named "refreshToken" on every login/register.
     // Dart's http package exposes response.headers as Map<String, String>,
     // so the single Set-Cookie value is accessible via 'set-cookie'.
     // Format: "refreshToken=<jwt>; Path=/api/v1/auth; HttpOnly; ..."

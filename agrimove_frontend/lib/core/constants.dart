@@ -21,7 +21,6 @@ class UserRole {
 class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
-  static const String verifyEmail = '/verify-email';
   static const String farmer = '/farmer';
   static const String buyer = '/buyer';
   static const String agent = '/agent';

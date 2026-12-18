@@ -4,7 +4,6 @@ import '../../core/constants.dart';
 import '../../core/theme.dart';
 import 'forgot_password_screen.dart';
 import 'auth_frame.dart';
-import 'verify_email_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -45,15 +44,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (result.success && result.route != null) {
       Navigator.pushReplacementNamed(context, result.route!);
-    } else if (result.requiresEmailVerification) {
-      // Backend returned 403 — account exists but email not verified.
-      // Navigate to the OTP screen so the user can complete verification.
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VerifyEmailScreen(email: _emailCtrl.text.trim()),
-        ),
-      );
     } else {
       setState(() => _errorMsg = result.errorMessage ?? 'Login failed.');
     }

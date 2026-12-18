@@ -349,7 +349,8 @@ describe('Socket.IO Authentication — DEF-002 (PostgreSQL)', () => {
     });
 
     it('rejects a user with unverified email', async () => {
-      // Register but do NOT activate (is_email_verified stays FALSE)
+      // Registration now verifies the email automatically, so force the flag
+      // back to FALSE to simulate a legacy / unverified account.
       const payload = validUserPayload();
       const regRes  = await request(app)
         .post('/api/v1/auth/register')
@@ -359,10 +360,10 @@ describe('Socket.IO Authentication — DEF-002 (PostgreSQL)', () => {
       const user = await UserRepo.findByEmail(payload.email);
       pgUserIds.push(user._id);
 
-      // Manually set ACTIVE but keep is_email_verified = FALSE
-      await UserRepo.updateById(user._id, { status: 'ACTIVE' });
+      // ACTIVE status but is_email_verified = FALSE
+      await UserRepo.updateById(user._id, { status: 'ACTIVE', is_email_verified: false });
 
-      // Mint a token directly (login would fail because email unverified)
+      // Mint a token directly (bypasses login, which would auto-activate the account)
       const unverifiedToken = mintToken(user._id);
 
       const { socket, error } = await connectSocket({ auth: { token: unverifiedToken } });
