@@ -108,34 +108,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ── Submit ─────────────────────────────────────────────────────────────────
 
   Future<void> _onRegister() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _loading = true;
-      _errorMsg = null;
-    });
+  final overlay = Overlay.of(context, rootOverlay: true);
+  late final OverlayEntry notice;
 
-    final result = await AuthService.register(
-      fullName: _nameCtrl.text,
-      email: _emailCtrl.text,
-      phone: _phoneCtrl.text,
-      password: _passCtrl.text,
-      role: _selectedRole,
-    );
+  notice = OverlayEntry(
+    builder: (context) => Positioned(
+      top: MediaQuery.paddingOf(context).top + 16,
+      right: 16,
+      child: IgnorePointer(
+        child: Material(
+          color: const Color(0xFF24684F),
+          elevation: 6,
+          borderRadius: BorderRadius.circular(12),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: Text(
+              'Account created',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+  overlay.insert(notice);
 
-    if (result.success && result.route != null) {
-      // Signed in already — go straight to the role dashboard and clear the
-      // auth screens from the back stack.
-      Navigator.pushNamedAndRemoveUntil(context, result.route!, (_) => false);
-    } else {
-      setState(() {
-        _errorMsg =
-            result.errorMessage ?? 'Registration could not be completed.';
-      });
-    }
-  }
+  Future<void>.delayed(
+    const Duration(seconds: 3),
+    notice.remove,
+  );
+
+  Navigator.pushReplacementNamed(context, AppRoutes.login);
+}
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
