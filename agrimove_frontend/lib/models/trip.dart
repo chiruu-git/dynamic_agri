@@ -77,11 +77,12 @@ class Trip {
   });
 
   factory Trip.fromJson(Map<String, dynamic> j) {
-    final vehicle = j['vehicleId'] as Map<String, dynamic>?;
-    final driver = j['driverId'] as Map<String, dynamic>?;
-    final farmer = j['farmerId'] as Map<String, dynamic>?;
-    final request = j['requestId'] as Map<String, dynamic>?;
-    final booking = j['bookingId'] as Map<String, dynamic>?;
+    final vehicle = _object(j['vehicleId']);
+    final driver = _object(j['driverId']);
+    final farmer = _object(j['farmerId']);
+    final request = _object(j['requestId']);
+    final booking = _object(j['bookingId']);
+    final provider = _object(j['providerId']);
     return Trip(
       id: j['_id']?.toString() ?? '',
       bookingId: _id(j['bookingId']),
@@ -89,8 +90,7 @@ class Trip {
       vehicleType: vehicle?['vehicleType']?.toString(),
       registrationNumber: vehicle?['registrationNumber']?.toString(),
       driverLicense: driver?['licenseNumber']?.toString(),
-      companyName: (j['providerId'] as Map<String, dynamic>?)?['companyName']
-          ?.toString(),
+      companyName: provider?['companyName']?.toString(),
       farmerName: farmer?['fullName']?.toString(),
       farmerPhone: farmer?['phone']?.toString(),
       cropName: request?['cropName']?.toString(),
@@ -109,6 +109,9 @@ class Trip {
           DateTime.tryParse(j['createdAt']?.toString() ?? '') ?? DateTime.now(),
     );
   }
+
+  static Map<String, dynamic>? _object(dynamic value) =>
+      value is Map<String, dynamic> ? value : null;
 
   static String? _id(dynamic v) {
     if (v == null) return null;

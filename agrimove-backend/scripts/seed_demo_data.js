@@ -94,7 +94,7 @@ const PROVIDERS = [
   {
     user: { name: 'Dattatreya Bhat', email: 'provider.malnad@example.com', phone: '9845310003', city: 'Shimoga' },
     company: 'Malnad Rural Carriers',
-    type: 'INDEPENDENT_TRUCKER',
+    type: 'INDIVIDUAL_OWNER',
     regNo: 'KA-SHM-2020-0089',
     gst: '29CDEFG3456H1Z7',
     zones: ['Shimoga', 'Chikkamagaluru', 'Hassan', 'Udupi'],
@@ -103,7 +103,7 @@ const PROVIDERS = [
     rating: 4.65,
     trips: 38,
     revenue: 195000,
-    vehicle: { make: 'Mahindra', model: 'Bolero Maxi Truck', year: 2021, reg: 'KA14EF3003', type: 'PICKUP', weightTons: 2.5, vol: 300 },
+    vehicle: { make: 'Mahindra', model: 'Bolero Maxi Truck', year: 2021, reg: 'KA14EF3003', type: 'PICKUP_VAN', weightTons: 2.5, vol: 300 },
     driver: { name: 'Manju Poojary', email: 'driver.manju@example.com', phone: '9845410003', empId: 'DRV-MAL-103', licNo: 'KA1420230001003', licType: 'LMV' }
   },
   {
@@ -163,13 +163,13 @@ const PROVIDERS = [
     rating: 4.75,
     trips: 48,
     revenue: 330000,
-    vehicle: { make: 'Mahindra', model: 'Bolero City Pickup', year: 2022, reg: 'KA07MN7007', type: 'PICKUP', weightTons: 2.0, vol: 250 },
+    vehicle: { make: 'Mahindra', model: 'Bolero City Pickup', year: 2022, reg: 'KA07MN7007', type: 'PICKUP_VAN', weightTons: 2.0, vol: 250 },
     driver: { name: 'Anjanappa M', email: 'driver.anji@example.com', phone: '9845410007', empId: 'DRV-NAN-107', licNo: 'KA0720230001007', licType: 'LMV' }
   },
   {
     user: { name: 'Ganesh Prabhu', email: 'provider.ghats@example.com', phone: '9845310008', city: 'Mangaluru' },
     company: 'Western Ghats Agro Transit',
-    type: 'INDEPENDENT_TRUCKER',
+    type: 'INDIVIDUAL_OWNER',
     regNo: 'KA-MNG-2020-0443',
     gst: '29HIJKL8901M1Z2',
     zones: ['Mangaluru', 'Udupi', 'Karwar', 'Sirsi'],
@@ -178,7 +178,7 @@ const PROVIDERS = [
     rating: 4.60,
     trips: 29,
     revenue: 215000,
-    vehicle: { make: 'Ashok Leyland', model: 'Dost Strong', year: 2023, reg: 'KA20OP8008', type: 'PICKUP', weightTons: 2.5, vol: 280 },
+    vehicle: { make: 'Ashok Leyland', model: 'Dost Strong', year: 2023, reg: 'KA20OP8008', type: 'PICKUP_VAN', weightTons: 2.5, vol: 280 },
     driver: { name: 'Dinesh Shetty', email: 'driver.dinesh@example.com', phone: '9845410008', empId: 'DRV-WGA-108', licNo: 'KA2020230001008', licType: 'LMV' }
   },
   {
@@ -229,7 +229,7 @@ const PROVIDERS = [
   {
     user: { name: 'Nagaraj Hegde', email: 'provider.sharavathi@example.com', phone: '9845310012', city: 'Karwar' },
     company: 'Sharavathi Express Carriers',
-    type: 'INDEPENDENT_TRUCKER',
+    type: 'INDIVIDUAL_OWNER',
     regNo: 'KA-KAR-2021-0177',
     gst: '29LMNOP2345Q1Z6',
     zones: ['Uttara Kannada', 'Shimoga', 'Udupi'],
@@ -484,7 +484,7 @@ async function seedDemoData() {
            quantity_tonnes, pickup_address, pickup_city, pickup_state, pickup_lat, pickup_lng,
            destination_address, destination_city, destination_state, destination_lat, destination_lng,
            requested_pickup_time, delivery_deadline, preferred_vehicle_type, budget_max, status
-         ) VALUES ($1, $2, $3, $4, $5, 4.0, 'Srinivasapur Tomato Farm, Kolar', 'Kolar', 'Karnataka', 13.3361, 78.2144, 'K.R. Market Wholesale Yard, Bengaluru', 'Bengaluru', 'Karnataka', 12.9698, 77.7499, NOW() + INTERVAL '1 day', NOW() + INTERVAL '2 days', 'PICKUP', 6500.00, 'OPEN')
+         ) VALUES ($1, $2, $3, $4, $5, 4.0, 'Srinivasapur Tomato Farm, Kolar', 'Kolar', 'Karnataka', 13.3361, 78.2144, 'K.R. Market Wholesale Yard, Bengaluru', 'Bengaluru', 'Karnataka', 12.9698, 77.7499, NOW() + INTERVAL '1 day', NOW() + INTERVAL '2 days', 'PICKUP_VAN', 6500.00, 'OPEN')
          RETURNING id`,
         [farmerIds[3].id, tomato.id, tomato.name, tomato.category, tomato.perishability_level]
       );
