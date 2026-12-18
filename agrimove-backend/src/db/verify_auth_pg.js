@@ -70,10 +70,10 @@ async function run() {
   if (userRows.length === 0) { failures++; await pool.end(); return; }
   const userId = userRows[0].id;
   pass(`user id = ${userId}`);
-  pass(`status = ${userRows[0].status}  (expect PENDING_VERIFICATION)`);
+  pass(`status = ${userRows[0].status}  (expect ACTIVE)`);
 
-  // 3. Activate user directly in PG (simulate email verification)
-  console.log('\n③ Activate user in PG (simulate email verification)');
+  // 3. Force-activate (no-op now: signup already creates an ACTIVE, verified user)
+  console.log('\n③ Activate user in PG (no-op: signup is already active)');
   await pool.query(
     `UPDATE users SET is_email_verified = TRUE, status = 'ACTIVE' WHERE id = $1`, [userId]
   );

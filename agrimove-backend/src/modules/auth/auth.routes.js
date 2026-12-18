@@ -26,8 +26,6 @@ const { authLimiter } = require('../../middlewares/rateLimiter.middleware');
 const {
   registerSchema,
   loginSchema,
-  verifyEmailSchema,
-  resendOTPSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
@@ -46,20 +44,6 @@ router.use(authLimiter);
  * @access  Public
  */
 router.post('/register', validate(registerSchema), authController.register);
-
-/**
- * @route   POST /api/v1/auth/verify-email
- * @desc    Verify email address with OTP
- * @access  Public
- */
-router.post('/verify-email', validate(verifyEmailSchema), authController.verifyEmail);
-
-/**
- * @route   POST /api/v1/auth/resend-otp
- * @desc    Resend email verification OTP
- * @access  Public
- */
-router.post('/resend-otp', validate(resendOTPSchema), authController.resendOTP);
 
 /**
  * @route   POST /api/v1/auth/login

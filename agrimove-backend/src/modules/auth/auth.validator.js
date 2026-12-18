@@ -32,16 +32,6 @@ const loginSchema = z.object({
 }).refine(data => Boolean(data.email) !== Boolean(data.phone), {
   message: 'Provide either email or mobile number',
 });
-// ─── POST /auth/verify-email ──────────────────────────────────────────────────
-const verifyEmailSchema = z.object({
-  email: zEmail,
-  otp:   zOTP,
-});
-
-// ─── POST /auth/resend-otp ────────────────────────────────────────────────────
-const resendOTPSchema = z.object({
-  email: zEmail,
-});
 
 // ─── POST /auth/forgot-password ───────────────────────────────────────────────
 const forgotPasswordSchema = z.object({
@@ -80,8 +70,6 @@ const changePasswordSchema = z
 module.exports = {
   registerSchema,
   loginSchema,
-  verifyEmailSchema,
-  resendOTPSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,

@@ -29,7 +29,32 @@ describe('POST /api/v1/auth/register', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.user.email).toBe(payload.email);
     expect(res.body.data.user.role).toBe('FARMER');
-    expect(res.body.data.user.status).toBe('PENDING_VERIFICATION');
+    expect(res.body.data.user.status).toBe('ACTIVE');
+  });
+
+  it('signs the user in immediately: access token + HttpOnly refresh cookie, no OTP step', async () => {
+    const res = await request(app).post('/api/v1/auth/register').send(validUserPayload());
+    expect(res.status).toBe(201);
+    expect(res.body.data.accessToken).toBeDefined();
+    expect(res.body.data.refreshToken).toBeUndefined();
+    const cookies = res.headers['set-cookie'] || [];
+    expect(cookies.some((c) => c.startsWith('refreshToken=') && c.includes('HttpOnly'))).toBe(true);
+  });
+
+  it('can log in right after registering without verifying anything', async () => {
+    const payload = validUserPayload();
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: payload.email, password: payload.password });
+    expect(res.status).toBe(200);
+  });
+
+  it('no longer exposes the OTP verification endpoints', async () => {
+    const verify = await request(app).post('/api/v1/auth/verify-email').send({});
+    const resend = await request(app).post('/api/v1/auth/resend-otp').send({});
+    expect(verify.status).toBe(404);
+    expect(resend.status).toBe(404);
   });
 
   it('does not expose password in response', async () => {
@@ -118,15 +143,18 @@ describe('POST /api/v1/auth/login', () => {
     expect(cookies.some((c) => c.includes('HttpOnly'))).toBe(true);
   });
 
-  it('rejects unverified email with 403', async () => {
-    const unverifiedPayload = validUserPayload();
-    await request(app).post('/api/v1/auth/register').send(unverifiedPayload);
-    // Do NOT activate
+  it('activates a legacy unverified account on successful login', async () => {
+    const legacy = validUserPayload();
+    await request(app).post('/api/v1/auth/register').send(legacy);
+    const row = await UserRepo.findByEmail(legacy.email);
+    // Simulate an account created before OTP verification was removed
+    await UserRepo.updateById(row.id, { is_email_verified: false, status: 'PENDING_VERIFICATION' });
+
     const res = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: unverifiedPayload.email, password: unverifiedPayload.password });
-    expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/verify/i);
+      .send({ email: legacy.email, password: legacy.password });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.status).toBe('ACTIVE');
   });
 
   it('returns generic 401 for wrong password (no account enumeration)', async () => {

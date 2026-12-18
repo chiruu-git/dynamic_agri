@@ -7,7 +7,7 @@
  * Every email type has its own named function — no magic strings in services.
  *
  * Pattern:
- *   Services call: sendVerificationEmail(email, name, otp)
+ *   Services call: sendPasswordResetEmail(email, name, otp)
  *   NOT:           sendEmail({ to, subject, html })
  *
  * Why named functions vs generic sendEmail()?
@@ -115,28 +115,6 @@ const _send = async ({ to, subject, html }) => {
 };
 
 // ─── Public email functions ────────────────────────────────────────────────────
-
-/**
- * Sends OTP for email verification during registration.
- */
-const sendVerificationEmail = async (to, fullName, otp) => {
-  const html = baseTemplate(`
-    <h2 style="margin:0 0 8px;color:#111827;font-size:22px;font-weight:600;">Verify Your Email</h2>
-    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;line-height:1.6;">
-      Hi ${fullName}, welcome to AgriMove! Please use the OTP below to verify your email address and activate your account.
-    </p>
-    ${otpBlock(otp)}
-    <p style="margin:0;color:#9ca3af;font-size:13px;line-height:1.6;">
-      If you did not create an AgriMove account, you can safely ignore this email.
-    </p>
-  `);
-
-  return _send({
-    to,
-    subject: 'Verify your AgriMove account',
-    html,
-  });
-};
 
 /**
  * Sends OTP for password reset.
@@ -283,7 +261,6 @@ const sendAnnouncementEmail = async (to, fullName, title, body) => {
 };
 
 module.exports = {
-  sendVerificationEmail,
   sendPasswordResetEmail,
   sendWelcomeEmail,
   sendShipmentStatusEmail,

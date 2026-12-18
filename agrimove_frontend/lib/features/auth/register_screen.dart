@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
-import 'verify_email_screen.dart';
 import 'auth_frame.dart';
 
 /// Registration screen — POST /api/v1/auth/register
 ///
-/// On success the backend returns 201 with no access token.
-/// The user must verify their email OTP before they can log in.
-/// So after success we show a confirmation message and navigate back to login.
+/// On success the backend returns 201 with an access token, so the user is
+/// signed in immediately and sent to their dashboard (no OTP step).
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -47,7 +45,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirm = true;
   bool _loading = false;
   String? _errorMsg;
-  String? _createdEmail;
 
   @override
   void dispose() {
@@ -117,7 +114,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMsg = null;
     });
 
-    final submittedEmail = _emailCtrl.text.trim();
     final result = await AuthService.register(
       fullName: _nameCtrl.text,
       email: _emailCtrl.text,
@@ -129,38 +125,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
     setState(() => _loading = false);
 
-    if (result.success) {
-      // Navigate directly to OTP verification — pass the registered email.
-      // Use pushReplacement so back-button cannot return to the form after submission.
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VerifyEmailScreen(email: _emailCtrl.text.trim()),
-        ),
-      );
+    if (result.success && result.route != null) {
+      // Signed in already — go straight to the role dashboard and clear the
+      // auth screens from the back stack.
+      Navigator.pushNamedAndRemoveUntil(context, result.route!, (_) => false);
     } else {
       setState(() {
         _errorMsg =
             result.errorMessage ?? 'Registration could not be completed.';
-        if (_accountCreated) _createdEmail = submittedEmail;
       });
     }
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
-
-  bool get _accountCreated =>
-      _errorMsg?.toLowerCase().contains('account created but') == true;
-
-  void _continueVerification() {
-    Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-            builder: (_) => VerifyEmailScreen(
-                email: _createdEmail ?? _emailCtrl.text.trim(),
-                deliveryPending: true)));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -291,24 +268,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             if (_errorMsg != null) ...[
               const SizedBox(height: 16),
-              AuthNotice(
-                message: _accountCreated
-                    ? 'Your account was created, but the verification email could not be delivered yet. Continue to the verification screen to request a new code.'
-                    : _errorMsg!,
-                onContinue: _accountCreated ? _continueVerification : null,
-              ),
+              AuthNotice(message: _errorMsg!),
             ],
             const SizedBox(height: 20),
-            if (!_accountCreated)
-              ElevatedButton(
-                  onPressed: _loading ? null : _onRegister,
-                  child: _loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : const Text('Create account')),
+            ElevatedButton(
+                onPressed: _loading ? null : _onRegister,
+                child: _loading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Create account')),
           ])),
     );
   }

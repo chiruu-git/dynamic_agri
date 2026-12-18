@@ -15,8 +15,6 @@ class ApiConfig {
 
   // ── Auth endpoints ────────────────────────────────────────────────────────
   static const String register = '$baseUrl/auth/register';
-  static const String verifyEmail = '$baseUrl/auth/verify-email';
-  static const String resendOtp = '$baseUrl/auth/resend-otp';
   static const String login = '$baseUrl/auth/login';
   static const String refresh = '$baseUrl/auth/refresh';
   static const String logout = '$baseUrl/auth/logout';

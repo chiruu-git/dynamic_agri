@@ -328,34 +328,6 @@ const activateAccount = (id) =>
     last_login_at:     new Date(),
   });
 
-/** Full activation (clears OTP, sets active, bumps login stats). */
-const activateAndLogin = async (id) => {
-  const { rows } = await pgPool.query(
-    `UPDATE users
-     SET is_email_verified = TRUE,
-         status = 'ACTIVE',
-         email_otp_hash = NULL,
-         email_otp_expiry = NULL,
-         email_otp_attempts = 0,
-         otp_locked_until = NULL,
-         last_login_at = NOW(),
-         login_count = login_count + 1,
-         updated_at = NOW()
-     WHERE id = $1 AND is_deleted = FALSE
-     RETURNING ${SAFE_COLS}`,
-    [id]
-  );
-  return hydrate(rowToUser(rows[0]));
-};
-
-const setEmailOTP = (id, { otpHash, otpExpiry }) =>
-  updateById(id, {
-    email_otp_hash:     otpHash,
-    email_otp_expiry:   otpExpiry,
-    email_otp_attempts: 0,
-    otp_locked_until:   null,
-  });
-
 const setPasswordResetOTP = (id, { otpHash, otpExpiry }) =>
   updateById(id, {
     password_reset_otp_hash:    otpHash,
@@ -588,8 +560,6 @@ module.exports = {
   // Update
   updateById,
   activateAccount,
-  activateAndLogin,
-  setEmailOTP,
   setPasswordResetOTP,
   clearPasswordResetOTP,
   setNewPassword,

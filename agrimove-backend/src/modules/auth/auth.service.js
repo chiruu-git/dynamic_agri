@@ -7,15 +7,13 @@
  * MongoDB/Mongoose User model replaced with UserRepository (parameterized SQL).
  *
  * Methods:
- *   register()          â†’ Create account, send verification OTP
- *   verifyEmail()       â†’ Verify OTP, activate account, send welcome email
- *   resendOTP()         â†’ Regenerate and resend verification OTP
+ *   register()          -> Create an active account, send welcome email, issue token pair
  *   login()             â†’ Validate credentials, issue token pair
  *   refreshTokens()     â†’ Rotate refresh token, issue new token pair
  *   logout()            â†’ Invalidate single session refresh token
  *   logoutAll()         â†’ Invalidate all refresh tokens (all devices)
  *   getCurrentUser()    â†’ Return sanitized current user document
- *   forgotPassword()    â†’ Generate and send password reset OTP
+ *   forgotPassword()    -> Generate and send password reset OTP
  *   resetPassword()     â†’ Verify OTP, update password, invalidate all tokens
  *   changePassword()    â†’ Verify current password, update to new password
  */
@@ -27,7 +25,6 @@ const { HTTP_STATUS }  = require('../../constants/httpStatus.constants');
 const { generateTokenPair, verifyToken } = require('../../utils/generateTokens');
 const { generateOTP, hashOTP, verifyOTP, getOTPExpiry, isOTPExpired } = require('../../utils/generateOTP');
 const {
-  sendVerificationEmail,
   sendPasswordResetEmail,
   sendWelcomeEmail,
 } = require('../../utils/sendEmail');
@@ -44,183 +41,45 @@ const isOTPLocked = (otpLockedUntil) =>
 // â”€â”€â”€ register â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const register = async ({ fullName, email, phone, password, role }) => {
-  // â”€â”€ Duplicate checks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const existingByEmail = await UserRepo.findByEmail(email, { withOTP: true });
-  if (existingByEmail) {
-    if (existingByEmail.isEmailVerified) {
-      throw new ApiError(HTTP_STATUS.CONFLICT, 'An account with this email already exists.');
-    }
-
-    const otp       = generateOTP();
-    const hashedOTP = await hashOTP(otp);
-    await UserRepo.setEmailOTP(existingByEmail._id, {
-      otpHash:   hashedOTP,
-      otpExpiry: getOTPExpiry(),
-    });
-
-    const emailResult = await sendVerificationEmail(email, existingByEmail.fullName, otp);
-    if (!emailResult.success) {
-      throw new ApiError(
-        HTTP_STATUS.SERVICE_UNAVAILABLE,
-        'Account exists but we could not send a fresh verification code. Check SMTP configuration and try again.'
-      );
-    }
-
-    logger.info(`Verification OTP refreshed for existing unverified user: ${email}`);
-    return { user: existingByEmail.toSafeObject(), verificationEmailSent: true };
+  // Duplicate checks
+  if (await UserRepo.findByEmail(email)) {
+    throw new ApiError(HTTP_STATUS.CONFLICT, 'An account with this email already exists.');
   }
   if (await UserRepo.existsByPhone(phone)) {
     throw new ApiError(HTTP_STATUS.CONFLICT, 'An account with this phone number already exists.');
   }
 
-  // â”€â”€ Hash password â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const passwordHash = await bcrypt.hash(password, config.bcrypt.saltRounds);
 
-  // â”€â”€ Generate OTP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const otp       = generateOTP();
-  const hashedOTP = await hashOTP(otp);
-  const otpExpiry = getOTPExpiry();
-
-  // â”€â”€ Persist â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // No OTP / email verification step: the account is active immediately.
   const user = await UserRepo.create({
     fullName,
     email,
     phone,
     passwordHash,
     role,
-    status:          'PENDING_VERIFICATION',
-    isEmailVerified: false,
-    emailOtpHash:    hashedOTP,
-    emailOtpExpiry:  otpExpiry,
+    status:          'ACTIVE',
+    isEmailVerified: true,
   });
 
-  // â”€â”€ Send verification email (fire-and-forget) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const emailResult = await sendVerificationEmail(email, fullName, otp);
-  if (!emailResult.success) {
-    throw new ApiError(
-      HTTP_STATUS.SERVICE_UNAVAILABLE,
-      'Account created but verification email could not be sent. Check SMTP configuration and request a new OTP.'
-    );
-  }
-
-  logger.info(`New user registered: ${email} | Role: ${role}`);
-  return { user: user.toSafeObject(), verificationEmailSent: true };
-};
-
-// â”€â”€â”€ verifyEmail â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-const verifyEmail = async ({ email, otp }) => {
-  const user = await UserRepo.findByEmail(email, { withOTP: true });
-
-  if (!user) {
-    throw new ApiError(HTTP_STATUS.BAD_REQUEST, 'Verification failed. Please check your code and try again.');
-  }
-  if (user.isEmailVerified) {
-    throw new ApiError(HTTP_STATUS.CONFLICT, 'This email address has already been verified.');
-  }
-
-  // OTP lock check
-  if (isOTPLocked(user.otpLockedUntil)) {
-    const remainingMs  = new Date(user.otpLockedUntil) - new Date();
-    const remainingMin = Math.ceil(remainingMs / 60000);
-    logger.warn(`[SECURITY] OTP verification blocked â€” account locked | user: ${user._id} | remaining: ${remainingMin}m`);
-    throw new ApiError(
-      HTTP_STATUS.TOO_MANY_REQUESTS,
-      `Too many failed attempts. Please wait ${remainingMin} minute(s) before trying again.`
-    );
-  }
-
-  if (!user.emailVerificationOTP) {
-    throw new ApiError(HTTP_STATUS.BAD_REQUEST, 'No pending verification code found. Please request a new one.');
-  }
-  if (isOTPExpired(user.emailVerificationOTPExpiry)) {
-    throw new ApiError(HTTP_STATUS.UNPROCESSABLE_ENTITY, 'Verification code has expired. Please request a new one.');
-  }
-
-  const isValid = await verifyOTP(otp, user.emailVerificationOTP);
-
-  if (!isValid) {
-    const newAttempts = await UserRepo.incrementOTPAttempts(user._id, 'email_otp_attempts');
-    const maxAttempts = config.otp.maxAttempts;
-
-    if (newAttempts >= maxAttempts) {
-      logger.warn(`[SECURITY] OTP brute-force threshold reached â€” account locked | user: ${user._id}`);
-      throw new ApiError(
-        HTTP_STATUS.TOO_MANY_REQUESTS,
-        `Too many failed attempts. Your account is temporarily locked for ${config.otp.lockMinutes} minute(s).`
-      );
-    }
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      `Invalid verification code. ${maxAttempts - newAttempts} attempt(s) remaining before temporary lockout.`
-    );
-  }
-
-  // OTP valid â€” activate account
-  const activatedUser = await UserRepo.activateAndLogin(user._id);
-
-  // Issue token pair
-  const { accessToken, refreshToken } = generateTokenPair(activatedUser);
+  // Sign the user in straight away
+  const { accessToken, refreshToken } = generateTokenPair(user);
   const hashedRefresh = await bcrypt.hash(refreshToken, 4);
-  await UserRepo.addRefreshToken(activatedUser._id, hashedRefresh);
+  await UserRepo.addRefreshToken(user._id, hashedRefresh);
+  await UserRepo.recordLogin(user._id);
 
-  sendWelcomeEmail(user.email, user.fullName, user.role).catch((err) => {
+  // Welcome email is best-effort and must never block registration
+  sendWelcomeEmail(email, fullName, role).catch((err) => {
     logger.error(`Welcome email failed for ${email}: ${err.message}`);
   });
 
-  logger.info(`Email verified and account activated: ${email}`);
+  logger.info(`New user registered: ${email} | Role: ${role}`);
 
   return {
-    user:         activatedUser.toSafeObject(),
+    user:         user.toSafeObject(),
     accessToken,
     refreshToken,
   };
-};
-
-// â”€â”€â”€ resendOTP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-const resendOTP = async ({ email }) => {
-  const user = await UserRepo.findByEmail(email, { withOTP: true });
-
-  if (!user) {return;} // Security: don't reveal whether email exists
-
-  if (user.isEmailVerified) {
-    throw new ApiError(HTTP_STATUS.CONFLICT, 'This email address has already been verified.');
-  }
-
-  // 1-minute cooldown
-  if (user.emailVerificationOTP && !isOTPExpired(user.emailVerificationOTPExpiry)) {
-    const issuedAt   = new Date(user.emailVerificationOTPExpiry).getTime()
-                       - config.otp.expiryMinutes * 60 * 1000;
-    const elapsed    = Date.now() - issuedAt;
-    const COOLDOWN   = 60 * 1000;
-
-    if (elapsed < COOLDOWN) {
-      const remainingSec = Math.ceil((COOLDOWN - elapsed) / 1000);
-      throw new ApiError(
-        HTTP_STATUS.TOO_MANY_REQUESTS,
-        `Please wait ${remainingSec} second(s) before requesting a new code.`
-      );
-    }
-  }
-
-  const otp       = generateOTP();
-  const hashedOTP = await hashOTP(otp);
-
-  await UserRepo.setEmailOTP(user._id, {
-    otpHash:   hashedOTP,
-    otpExpiry: getOTPExpiry(),
-  });
-
-  const emailResult = await sendVerificationEmail(email, user.fullName, otp);
-  if (!emailResult.success) {
-    throw new ApiError(
-      HTTP_STATUS.SERVICE_UNAVAILABLE,
-      'Could not send verification code. Check SMTP configuration and try again.'
-    );
-  }
-
-  logger.info(`OTP resent to: ${email}`);
 };
 
 // â”€â”€â”€ login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -228,7 +87,7 @@ const resendOTP = async ({ email }) => {
 const login = async ({ email, phone, password }) => {
   const INVALID_CREDENTIALS_MSG = 'Invalid email or password.';
 
-  const user = phone
+  let user = phone
     ? await UserRepo.findByPhone(phone.replace(/^\+91/, ''), { withPassword: true })
     : await UserRepo.findByEmail(email, { withPassword: true });
   if (!user) {
@@ -247,11 +106,11 @@ const login = async ({ email, phone, password }) => {
     throw new ApiError(HTTP_STATUS.UNAUTHORIZED, INVALID_CREDENTIALS_MSG);
   }
 
+  // Accounts created before OTP verification was removed may still be flagged
+  // as unverified. A correct password is enough now, so activate them here.
   if (!user.isEmailVerified) {
-    throw new ApiError(
-      HTTP_STATUS.FORBIDDEN,
-      'Please verify your email address before logging in. Check your inbox for the OTP.'
-    );
+    await UserRepo.activateAccount(user._id);
+    user = (await UserRepo.findById(user._id)) || user;
   }
 
   // Issue tokens
@@ -359,8 +218,8 @@ const getCurrentUser = (user) => {
 const forgotPassword = async ({ email }) => {
   const user = await UserRepo.findByEmail(email, { withPasswordOTP: true });
 
-  // Return silently if not found or not verified â€” prevents email enumeration
-  if (!user || !user.isEmailVerified) {return;}
+  // Return silently if not found
+  if (!user) {return;}
 
   // Anti-spam: only allow new OTP if existing one has expired
   if (user.passwordResetOTP && !isOTPExpired(user.passwordResetOTPExpiry)) {
@@ -465,8 +324,6 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
 
 module.exports = {
   register,
-  verifyEmail,
-  resendOTP,
   login,
   refreshTokens,
   logout,
