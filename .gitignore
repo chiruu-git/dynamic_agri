@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+**/node_modules/
+**/logs/
+**/coverage/
+**/build/
+**/.dart_tool/
+**/.flutter-plugins*
+**/ephemeral/
+**/Pods/
+.DS_Store
+*.log
+*.iml
+*.user
+*.suo

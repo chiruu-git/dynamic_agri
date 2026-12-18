@@ -1,0 +1,74 @@
+name: dynamic-agri
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agrimove
+      POSTGRES_USER: agrimove
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run the launcher first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agrimove -d agrimove"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+  api:
+    build:
+      context: ./agrimove-backend
+      dockerfile: Dockerfile.local
+    command: ["sh", "-c", "node src/db/migrate.js && exec node server.js"]
+    environment:
+      NODE_ENV: development
+      PORT: "5000"
+      PG_HOST: db
+      PG_PORT: "5432"
+      PG_DATABASE: agrimove
+      PG_USER: agrimove
+      PG_PASSWORD: ${POSTGRES_PASSWORD:?Run the launcher first}
+      PG_SSL: "false"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Run the launcher first}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Run the launcher first}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_USER: local
+      SMTP_PASS: local
+      EMAIL_FROM: "AgriMove <noreply@agrimove.local>"
+      CLIENT_URL: http://localhost:5173
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    ports:
+      - "127.0.0.1:15000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+      start_period: 15s
+  web:
+    build:
+      context: ./web-release
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  postgres-data:

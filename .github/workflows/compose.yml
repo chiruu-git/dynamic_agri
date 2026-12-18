@@ -1,0 +1,29 @@
+name: Compose smoke test
+on:
+  push:
+  pull_request:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      POSTGRES_PASSWORD: ci-local-postgres-password
+      JWT_ACCESS_SECRET: ci-local-access-secret-for-smoke-test
+      JWT_REFRESH_SECRET: ci-local-refresh-secret-for-smoke-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and start the stack
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 600
+      - name: Check the app and API
+        run: |
+          curl --fail --silent --show-error http://localhost:15000/health
+          curl --fail --silent --show-error http://localhost:5173/ > /dev/null
+          curl --fail --silent --show-error http://localhost:5173/main.dart.js > /dev/null
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail 100
+      - name: Stop test containers
+        if: always()
+        run: docker compose down -v
